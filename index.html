@@ -1070,7 +1070,7 @@ function renderSettings(){const secs=[['graphics','Graphics'],['audio','Audio'],
  let h='';
  if(setSec==='graphics')h='<h2 class="sh">Graphics</h2><div class="row"><div>Graphics quality<small>Low: no shadows, lower resolution · High: soft shadows, full resolution</small></div><select id="qSel">'+['low','medium','high'].map(q=>'<option value="'+q+'"'+(st.quality===q?' selected':'')+'>'+q.toUpperCase()+'</option>').join('')+'</select></div><div class="row"><div>Fullscreen<small>Toggle fullscreen mode (browser may require a click)</small></div><button class="btn sm" id="fsBtn">'+(document.fullscreenElement?'Exit fullscreen':'Enter fullscreen')+'</button></div>';
  if(setSec==='audio')h='<h2 class="sh">Audio</h2>'+slider('master','Sound volume',0,1,.05,'Master + sound effects')+slider('music','Music volume',0,1,.05);
- if(setSec==='controls')h='<h2 class="sh">Controls</h2>'+slider('mouse','Mouse sensitivity',.2,3,.05,'How fast your view turns when you move the mouse')+slider('camera','Camera sensitivity',.2,3,.05,'How quickly the third-person camera follows your character')+'<div class="row"><div>Mouse capture<small>Click the game screen to lock the cursor. Press Esc to release it and open the pause menu. If your browser blocks capture, hold right-click and drag to look.</small></div></div>';
+ if(setSec==='controls')h='<h2 class="sh">Controls</h2>'+slider('mouse','Mouse sensitivity',.2,3,.05,'How fast your view turns when you move the mouse')+slider('camera','Camera sensitivity',.2,3,.05,'How quickly the third-person camera follows your character')+'<div class="row"><div>Touch controls<small>Auto turns them on for phones and tablets. Choose On if your device is not detected.</small></div><select id="tSel">'+['auto','on','off'].map(q=>'<option value="'+q+'"'+((st.touchMode||'auto')===q?' selected':'')+'>'+q.toUpperCase()+'</option>').join('')+'</select></div><div class="row"><div>Mouse capture<small>Click the game screen to lock the cursor. Press Esc to release it and open the pause menu. If your browser blocks capture, hold right-click and drag to look.</small></div></div>';
  if(setSec==='keys')h='<h2 class="sh">Key bindings</h2><p style="font-size:12px;color:#cfd6ff;margin:0 0 6px">Click a key, then press the new key. Mouse: left click = fire / place / swing, right click = edit-mode remove.</p>'+Object.keys(KEYNAMES).map(k=>'<div class="row"><div>'+KEYNAMES[k]+'</div><button class="keyBtn" data-k="'+k+'">'+keyLabel(st.keys[k])+'</button></div>').join('')+'<div style="margin-top:10px"><button class="btn sm" id="keyReset">Reset to defaults</button></div>';
  if(setSec==='hud')h='<h2 class="sh">HUD options</h2>'+sw('minimap','Show mini-map')+sw('fps','Show FPS counter')+sw('dmgNums','Show damage numbers')+sw('hints','Show controls hints in match')+slider('hudScale','HUD scale',.7,1.3,.05);
  if(setSec==='data')h='<h2 class="sh">Data</h2><div class="row"><div>Progress is saved automatically in this browser (localStorage).<small>Coins, cosmetics, Royal Pass, quests, career stats and settings all persist.</small></div><button class="btn red sm" id="wipe">Reset all progress</button></div>';
@@ -1078,6 +1078,7 @@ function renderSettings(){const secs=[['graphics','Graphics'],['audio','Audio'],
  $('setBody').querySelectorAll('[data-sl]').forEach(r=>r.oninput=()=>{st[r.dataset.sl]=parseFloat(r.value);$('setBody').querySelector('[data-v="'+r.dataset.sl+'"]').textContent=Math.round(r.value*100)/100;applySettings();});
  $('setBody').querySelectorAll('[data-sl]').forEach(r=>r.onchange=()=>{save();sfx('click');});
  $('setBody').querySelectorAll('[data-sw]').forEach(s=>s.onclick=()=>{st[s.dataset.sw]=!st[s.dataset.sw];s.classList.toggle('on',st[s.dataset.sw]);save();applySettings();sfx('click');});
+ if($('tSel'))$('tSel').onchange=e=>{st.touchMode=e.target.value;save();applyTouchMode();sfx('click');};
  if($('qSel'))$('qSel').onchange=e=>{st.quality=e.target.value;save();applyQuality();sfx('click');};
  if($('fsBtn'))$('fsBtn').onclick=()=>{toggleFullscreen();setTimeout(renderSettings,300);};
  $('setBody').querySelectorAll('.keyBtn').forEach(b=>b.onclick=()=>{b.textContent='press a key…';b.classList.add('wait');const h=e=>{e.preventDefault();e.stopPropagation();if(e.code!=='Escape'){for(const k in st.keys)if(st.keys[k]===e.code&&k!==b.dataset.k)st.keys[k]=st.keys[b.dataset.k];st.keys[b.dataset.k]=e.code;save();}removeEventListener('keydown',h,true);renderSettings();};addEventListener('keydown',h,true);});
@@ -1088,7 +1089,7 @@ function applySettings(){applyVolumes();const s=S.settings;$('mapBox').style.dis
  $('hud').style.setProperty('--hs',s.hudScale);['vitals','hotbar','wbox','buildStrip','matBox'].forEach(id=>{const e=$(id);e.style.zoom=s.hudScale;});}
 
 /* ---------------- INPUT STATE + ROSTER + WAITING ISLAND ---------------- */
-const IN={keys:{},pressed:{},mb:[false,false,false],locked:false,fallback:false,yaw:0,pitch:.22,wheel:0};
+const IN={zoom:1,keys:{},pressed:{},mb:[false,false,false],locked:false,fallback:false,yaw:0,pitch:.22,wheel:0};
 const NAME_A=['Nova','Pixel','Turbo','Echo','Mango','Cosmo','Frost','Blaze','Lunar','Storm','Jelly','Ranger','Sunny','Viper','Comet','Rusty','Zippy','Atlas','Ember','Onyx'];
 const NAME_B=['Blitz','Paladin','Fox','Rider','Wolf','Ninja','Sage','Dash','Knight','Spark','Bandit','Pilot','Titan','Whisper','Hawk','Panda','Rocket','Ghost','Falcon','Crusher'];
 function makeRoster(n){const r=mulberry((Date.now()/1000)|0),used={},list=[];const outs=Object.keys(OUT);
@@ -1174,7 +1175,7 @@ function updateWait(dt){
  for(const b of W.balloons)b.position.y+=Math.sin(gTime*.8+b.userData.p)*.01;
  W.clouds.position.x=(gTime*1.2)%60-30;W.ring.material.color.setHSL((gTime*.12)%1,.9,.6);W.sparks.rotation.y=gTime*.02;
  // camera
- const dist=7.2,h=2.2,cyaw=IN.yaw,cp=clamp(IN.pitch,-.3,1.1);
+ const dist=7.2*IN.zoom,h=2.2,cyaw=IN.yaw,cp=clamp(.44-IN.pitch,-.3,1.1);
  const tx=P.x,ty=P.y+1.5,tz=P.z;camera.position.set(tx-Math.sin(cyaw)*Math.cos(cp)*dist,ty+Math.sin(cp)*dist+h*.2,tz-Math.cos(cyaw)*Math.cos(cp)*dist);camera.lookAt(tx,ty+.4,tz);
  W.sun.position.set(P.x-30,50,P.z+30);W.sun.target.position.set(P.x,0,P.z);W.sun.target.updateMatrixWorld();
  IN.pressed={};}
@@ -2140,7 +2141,7 @@ function startMatch(){
  $('end').classList.remove('show');$('pause').classList.remove('show');$('inv').classList.remove('show');$('bigmap').classList.remove('show');
  setTimeout(()=>{if(G&&!G.ended&&!IN.locked)$('clickLock').style.display='block';},300);}
 function scene_fog(){}
-function hintText(){const k=S.settings.keys,n=KN;let t='<b>WASD</b> move · <b>'+n(k.sprint)+'</b> sprint · <b>'+n(k.jump)+'</b> jump · <b>'+n(k.crouch)+'</b> crouch/slide<br><b>LMB</b> fire · <b>RMB</b> aim · <b>'+n(k.reload)+'</b> reload · <b>'+n(k.use)+'</b> pick up/open<br><b>'+n(k.inv)+'</b> inventory · <b>'+n(k.map)+'</b> map · <b>'+n(k.heal)+'</b> heal · <b>'+n(k.shield)+'</b> shield · <b>'+n(k.emote)+'</b> emote';
+function hintText(){const k=S.settings.keys,n=KN;let t='<b>WASD</b> move · <b>'+n(k.sprint)+'</b> sprint · <b>'+n(k.jump)+'</b> jump · <b>'+n(k.crouch)+'</b> crouch/slide<br><b>Scroll</b> zoom camera · <b>LMB</b> fire · <b>RMB</b> aim · <b>'+n(k.reload)+'</b> reload · <b>'+n(k.use)+'</b> pick up/open<br><b>'+n(k.inv)+'</b> inventory · <b>'+n(k.map)+'</b> map · <b>'+n(k.heal)+'</b> heal · <b>'+n(k.shield)+'</b> shield · <b>'+n(k.emote)+'</b> emote';
  if(G.mode==='build')t+='<br><b>'+n(k.build)+'</b> build mode · <b>'+n(k.wall)+'/'+n(k.floor)+'/'+n(k.ramp)+'/'+n(k.roof)+'</b> wall/floor/ramp/roof<br><b>'+n(k.mat)+'</b> material · <b>'+n(k.edit)+'</b> edit · <b>RMB</b> remove';else t+='<br>Zero Build: climb crates and ledges by jumping';return t;}
 function makeRain(){const g=new THREE.BufferGeometry();const n=500,a=new Float32Array(n*6);for(let i=0;i<n;i++){const x=(Math.random()-.5)*40,y=Math.random()*20,z=(Math.random()-.5)*40;a.set([x,y,z,x-.1,y-.7,z-.05],i*6);}g.setAttribute('position',new THREE.BufferAttribute(a,3));
  const m=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xbfd8ff,transparent:true,opacity:.45}));m.frustumCulled=false;G.scene.add(m);G.rainM=m;}
@@ -2164,7 +2165,8 @@ function updatePlayer(dt){
  const w=P.slots[P.sel];const gun=P.sel>0&&w&&!P.building;
  // slot keys
  for(let i=0;i<6;i++)if(IN.pressed['Digit'+(i+1)])setSel(i);
- if(IN.wheel){let i=P.sel;const dir=IN.wheel>0?1:-1;for(let k=0;k<6;k++){i=(i+dir+6)%6;if(i===0||P.slots[i])break;}setSel(i);IN.wheel=0;}
+ if(IN.wheel){IN.wheel=0;}
+ if(false){let i=P.sel;const dir=IN.wheel>0?1:-1;for(let k=0;k<6;k++){i=(i+dir+6)%6;if(i===0||P.slots[i])break;}setSel(i);IN.wheel=0;}
  // build keys
  const bm=G.mode==='build';
  const bkeys=[['wall','wall'],['floor','floor'],['ramp','ramp'],['roof','roof']];
@@ -2234,7 +2236,7 @@ function updateCamera(dt){
  const P=G.P,d=camDir(),cp=Math.cos(IN.pitch),cyw=Math.cos(IN.yaw),syw=Math.sin(IN.yaw);
  const w=P.slots[P.sel],aim=P.aimDown;const sn=aim&&w&&w.id==='sniper';
  const falling=P.fall||G.phase==='bus';
- const tD=G.phase==='bus'?15:falling?8:aim?3.2:4.3,tS=falling?0:aim?.65:.85;G.camD+=(tD-G.camD)*Math.min(1,dt*8);G.camS+=(tS-G.camS)*Math.min(1,dt*8);
+ const tD=G.phase==='bus'?15:falling?8:aim?3.2:4.3*IN.zoom,tS=falling?0:aim?.65:.85;G.camD+=(tD-G.camD)*Math.min(1,dt*8);G.camS+=(tS-G.camS)*Math.min(1,dt*8);
  const tx=P.x,ty=P.y+(falling?1:P.crouch?1.15:1.55),tz=P.z;
  const rx=-cyw,rz=syw;
  let ox=tx+rx*G.camS,oy=ty,oz=tz+rz*G.camS;
@@ -2379,11 +2381,21 @@ const TBTN=[
  ['heal','HEAL','press','heal'],['shield','SHIELD','press','shield'],['inv','BAG','press','inv'],['map','MAP','press','map'],['emote','EMOTE','press','emote'],['pause','PAUSE','pause'],
  ['b_build','BUILD','press','build'],['b_wall','WALL','press','wall'],['b_floor','FLOOR','press','floor'],['b_ramp','RAMP','press','ramp'],['b_roof','ROOF','press','roof'],['b_edit','EDIT','press','edit'],['b_mat','MAT','press','mat'],['b_del','REMOVE','del']];
 function touchPrevent(e){if(e.cancelable)e.preventDefault();}
+function looksTouch(){
+ try{const nav=navigator,ua=nav.userAgent||'';
+  if(/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua))return true;
+  if(nav.platform==='MacIntel'&&nav.maxTouchPoints>1)return true;
+  if(nav.userAgentData&&nav.userAgentData.mobile)return true;
+  if(nav.maxTouchPoints>0&&(matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches||!matchMedia('(any-pointer:fine)').matches))return true;
+ }catch(e){}
+ return false;}
 function enableTouch(){
  if(TCH.on)return;TCH.on=true;IN.touch=true;IN.fallback=true;document.body.classList.add('touch');
  if(!S.settings.touchInit){S.settings.touchInit=1;if(S.settings.quality==='high'){S.settings.quality='medium';try{applyQuality();}catch(e){}}save();}
  $('clickLock').style.display='none';
 }
+function disableTouch(){TCH.on=false;IN.touch=false;IN.fallback=false;IN.joy.x=IN.joy.y=0;TCH.mag=0;IN.mb[0]=IN.mb[2]=false;TCH.aim=false;document.body.classList.remove('touch');$('touch').className='hide';TCH.state='';}
+function applyTouchMode(){const m=S.settings.touchMode||'auto';if(m==='on')enableTouch();else if(m==='off')disableTouch();else if(looksTouch())enableTouch();else disableTouch();}
 function initTouch(){
  const T=$('touch');
  let h='<div id="tLook"></div><div id="tJoyZone"><div id="tJoyBase"><i id="tJoyKnob"></i></div></div><div id="tBtns">';
@@ -2398,14 +2410,18 @@ function initTouch(){
  jz.addEventListener('touchmove',e=>{touchPrevent(e);for(const t of e.changedTouches)if(t.identifier===TCH.joyId)jset(t.clientX,t.clientY);},{passive:false});
  const jend=e=>{touchPrevent(e);for(const t of e.changedTouches)if(t.identifier===TCH.joyId){TCH.joyId=null;TCH.joy.x=0;TCH.joy.y=0;TCH.mag=0;jb.classList.remove('on');jk.style.transform='';}};
  jz.addEventListener('touchend',jend,{passive:false});jz.addEventListener('touchcancel',jend,{passive:false});
- // look
- const lk=$('tLook');
- lk.addEventListener('touchstart',e=>{touchPrevent(e);firstGesture();if(TCH.lookId!==null)return;const t=e.changedTouches[0];TCH.lookId=t.identifier;TCH.lx=t.clientX;TCH.ly=t.clientY;},{passive:false});
- lk.addEventListener('touchmove',e=>{touchPrevent(e);for(const t of e.changedTouches)if(t.identifier===TCH.lookId){
+ // look (one finger) and pinch zoom (two fingers)
+ const lk=$('tLook'),tp={};let pinch0=0,zoom0=1;
+ const pdist=()=>{const k=Object.keys(tp);if(k.length<2)return 0;const a=tp[k[0]],b=tp[k[1]];return Math.hypot(a.x-b.x,a.y-b.y);};
+ lk.addEventListener('touchstart',e=>{touchPrevent(e);firstGesture();for(const t of e.changedTouches){tp[t.identifier]={x:t.clientX,y:t.clientY};if(TCH.lookId===null){TCH.lookId=t.identifier;TCH.lx=t.clientX;TCH.ly=t.clientY;}}
+  if(Object.keys(tp).length>=2){pinch0=pdist();zoom0=IN.zoom;}},{passive:false});
+ lk.addEventListener('touchmove',e=>{touchPrevent(e);for(const t of e.changedTouches){if(tp[t.identifier]){tp[t.identifier].x=t.clientX;tp[t.identifier].y=t.clientY;}
+  if(Object.keys(tp).length>=2){if(pinch0>0)IN.zoom=clamp(zoom0*pinch0/Math.max(20,pdist()),.35,2.4);TCH.lx=t.clientX;TCH.ly=t.clientY;continue;}
+  if(t.identifier!==TCH.lookId)continue;
   const dx=t.clientX-TCH.lx,dy=t.clientY-TCH.ly;TCH.lx=t.clientX;TCH.ly=t.clientY;
   if(uiState==='match'&&G&&(G.paused||G.uiOpen))return;
   const k=.0048*S.settings.mouse*S.settings.camera*((uiState==='match'&&G&&G.P.aimDown)?.6:1);IN.yaw-=dx*k;IN.pitch=clamp(IN.pitch-dy*k,-1.3,1.3);}},{passive:false});
- const lend=e=>{touchPrevent(e);for(const t of e.changedTouches)if(t.identifier===TCH.lookId)TCH.lookId=null;};
+ const lend=e=>{touchPrevent(e);for(const t of e.changedTouches){delete tp[t.identifier];if(t.identifier===TCH.lookId){TCH.lookId=null;const k=Object.keys(tp);if(k.length){TCH.lookId=+k[0];TCH.lx=tp[k[0]].x;TCH.ly=tp[k[0]].y;}}}pinch0=0;};
  lk.addEventListener('touchend',lend,{passive:false});lk.addEventListener('touchcancel',lend,{passive:false});
  // buttons
  for(const b of TBTN){const el=T.querySelector('.tb_'+b[0]);const type=b[2],nm=b[3];
@@ -2421,8 +2437,8 @@ function initTouch(){
   el.addEventListener('touchstart',start,{passive:false});el.addEventListener('touchend',end,{passive:false});el.addEventListener('touchcancel',end,{passive:false});}
  // fullscreen + landscape on first PLAY
  $('playBtn').addEventListener('click',()=>{if(!TCH.on)return;try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(()=>{});if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(_){}});
- addEventListener('touchstart',()=>enableTouch(),{passive:true,once:true});
- if(matchMedia&&matchMedia('(pointer:coarse)').matches)enableTouch();
+ addEventListener('touchstart',()=>{if((S.settings.touchMode||'auto')!=='off')enableTouch();},{passive:true,once:true});
+ applyTouchMode();
  // drag to spin the lobby / locker character (mouse and touch)
  const cv=renderer.domElement;cv.style.touchAction='none';let dx0=null;
  cv.addEventListener('pointerdown',e=>{if(uiState!=='lobby')return;dx0=e.clientX;lobby.drag=true;lobby.spin=0;try{cv.setPointerCapture(e.pointerId);}catch(_){}});
@@ -2472,7 +2488,7 @@ addEventListener('mousedown',e=>{if(e.sourceCapabilities&&e.sourceCapabilities.f
  if((uiState==='match'||uiState==='wait')&&!IN.locked&&!IN.fallback&&e.target.closest&&!e.target.closest('button,.overlay,#modal,#waitLeave')){if(uiState==='match'&&(G.paused||G.uiOpen||G.ended))return;try{renderer.domElement.requestPointerLock();}catch(err){IN.fallback=true;}}});
 addEventListener('mouseup',e=>{if(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)return;IN.mb[e.button]=false;});
 addEventListener('contextmenu',e=>{if(uiState==='match'||uiState==='wait')e.preventDefault();});
-addEventListener('wheel',e=>{if(uiState==='match')IN.wheel+=e.deltaY;},{passive:true});
+addEventListener('wheel',e=>{if((uiState==='match'||uiState==='wait')&&!(e.target.closest&&e.target.closest('.overlay,#modal'))){IN.zoom=clamp(IN.zoom*Math.exp(e.deltaY*.0012),.35,2.4);}},{passive:true});
 addEventListener('mousemove',e=>{if(!(IN.locked||(IN.fallback&&IN.mb[2])))return;if(uiState==='match'&&G&&(G.paused||G.uiOpen))return;
  const k=.0022*S.settings.mouse*S.settings.camera*((uiState==='match'&&G&&G.P.aimDown)?.6:1);IN.yaw-=e.movementX*k;IN.pitch=clamp(IN.pitch-e.movementY*k,-1.3,1.3);});
 document.addEventListener('pointerlockchange',()=>{IN.locked=document.pointerLockElement===renderer.domElement;if(IN.locked){IN.fallback=false;$('clickLock').style.display='none';if(uiState==='match'&&G&&G.paused)hidePause();}else onPointerLost();});
